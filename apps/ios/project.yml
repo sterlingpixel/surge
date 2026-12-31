@@ -1,0 +1,54 @@
+name: Surge
+options:
+  bundleIdPrefix: dev.surge
+  deploymentTarget:
+    iOS: "16.0"
+
+targets:
+  Surge:
+    type: application
+    platform: iOS
+    sources:
+      - Surge
+    dependencies:
+      - framework: SurgeFFI.xcframework
+      - target: SurgeBroadcast
+        embed: true
+      - sdk: VideoToolbox.framework
+      - sdk: AVKit.framework
+      - sdk: ReplayKit.framework
+    entitlements:
+      path: Surge/Surge.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.dev.surge.app
+    info:
+      path: Surge/Info.plist
+      properties:
+        NSLocalNetworkUsageDescription: "Surge discovers and connects directly to nearby devices on your Wi-Fi network for high-speed file transfers and casting."
+        NSBonjourServices:
+          - _surge._udp
+        UIBackgroundModes:
+          - audio
+
+  SurgeBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - BroadcastExtension
+    dependencies:
+      - framework: SurgeFFI.xcframework
+      - sdk: ReplayKit.framework
+      - sdk: VideoToolbox.framework
+    entitlements:
+      path: BroadcastExtension/SurgeBroadcast.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.dev.surge.app
+    info:
+      path: BroadcastExtension/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer

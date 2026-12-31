@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/surge-core", "crates/surge-cli", "crates/surge-ffi"]
+members = ["crates/surge-core", "crates/surge-cli", "crates/surge-ffi", "crates/surge-android"]
 exclude = ["apps"]
 
 [profile.release]

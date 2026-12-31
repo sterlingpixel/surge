@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Surge</string>
+    <string name="accessibility_desc">Allows trusted paired devices to control this phone during a Surge screen cast (taps, swipes, navigation keys, and clipboard paste). Active only during an approved cast session.</string>
+</resources>
