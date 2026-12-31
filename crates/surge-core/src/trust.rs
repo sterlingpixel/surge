@@ -30,11 +30,10 @@ impl TrustStore {
         if let Ok(text) = std::fs::read_to_string(path) {
             for line in text.lines() {
                 let mut it = line.splitn(2, '\t');
-                if let (Some(id), name) = (it.next(), it.next()) {
-                    if let Ok(id) = id.parse::<DeviceId>() {
+                if let (Some(id), name) = (it.next(), it.next())
+                    && let Ok(id) = id.parse::<DeviceId>() {
                         peers.insert(id, name.unwrap_or("").to_string());
                     }
-                }
             }
         }
         Ok(Self { path: Some(path.to_path_buf()), peers: RwLock::new(peers) })

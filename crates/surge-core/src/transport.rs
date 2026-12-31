@@ -40,10 +40,10 @@ pub struct NodeOptions {
     pub socket_buffer: usize,
     pub keepalive: Duration,
     pub idle_timeout: Duration,
-    /// Upper bound for path-MTU discovery. Probing climbs towards it and
-    /// black-hole detection falls back, so a high ceiling is safe: it pays
-    /// off on jumbo-frame Ethernet and same-host links, and is harmless on
-    /// 1500-byte Wi-Fi.
+    /// Upper bound for path-MTU discovery. Defaults to 1452 (standard 1500-byte
+    /// Ethernet/Wi-Fi), which avoids jumbo-probe losses on consumer routers and
+    /// lets Linux UDP GSO pack ~44 QUIC packets per 64 KiB `sendmsg`. Raise to
+    /// 8952 (`--mtu 8952`) on jumbo-frame 10 GbE fabrics.
     pub max_mtu: u16,
 }
 
@@ -55,7 +55,7 @@ impl Default for NodeOptions {
             socket_buffer: 8 << 20,
             keepalive: Duration::from_secs(2),
             idle_timeout: Duration::from_secs(30),
-            max_mtu: 8952,
+            max_mtu: 1452,
         }
     }
 }

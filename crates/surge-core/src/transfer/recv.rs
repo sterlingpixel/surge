@@ -107,13 +107,12 @@ pub async fn receive_offer(
         write_msg(&mut send, &reject("too many files")).await?;
         bail!(Rejected("too many files".into()));
     }
-    if let Some(decide) = &opts.decide {
-        if !decide(&peer, &offer).await {
+    if let Some(decide) = &opts.decide
+        && !decide(&peer, &offer).await {
             write_msg(&mut send, &reject("declined")).await?;
             let _ = send.finish();
             return Err(Rejected("declined".into()).into());
         }
-    }
     let start = Instant::now();
 
     // Serialize with any stale receive of the same transfer.
@@ -358,8 +357,8 @@ fn plan_or_resume(dest: &Path, offer: &Offer, state_path: &Path) -> Result<(Vec<
         if f.is_dir { 0 } else { chunk_count(f.size, offer.chunk_size) }
     };
 
-    if let Ok(bytes) = std::fs::read(state_path) {
-        if let Ok(st) = postcard::from_bytes::<RecvState>(&bytes) {
+    if let Ok(bytes) = std::fs::read(state_path)
+        && let Ok(st) = postcard::from_bytes::<RecvState>(&bytes) {
             let shape_ok = st.paths.len() == offer.files.len()
                 && st.have.len() == offer.files.len()
                 && (0..offer.files.len()).all(|i| st.have[i].len() == n_chunks(i).div_ceil(64) as usize);
@@ -382,7 +381,6 @@ fn plan_or_resume(dest: &Path, offer: &Offer, state_path: &Path) -> Result<(Vec<
                 return Ok((finals, have));
             }
         }
-    }
 
     let mut top_map: HashMap<String, String> = HashMap::new();
     let mut taken_top: HashSet<String> = HashSet::new();

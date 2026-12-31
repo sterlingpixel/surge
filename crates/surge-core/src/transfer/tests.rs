@@ -30,7 +30,6 @@ fn start_receiver(dest: &Path) -> (Node, mpsc::UnboundedReceiver<anyhow::Result<
                 let opts = opts.clone();
                 async move {
                     let r = receive_offer(inc, &opts, Progress::new()).await;
-                    if let Err(e) = &r { eprintln!("RECEIVER ERROR: {e:?}"); }
                     let _ = tx.send(r);
                     Ok(())
                 }
@@ -88,7 +87,7 @@ async fn no_overwrite() {
 
     let (rx_node, mut reports) = start_receiver(dst.path());
     let pc = sender().connect(rx_node.local_addr().unwrap()).await.unwrap();
-    send_paths(&pc, &[f.clone()], &TransferOptions::default(), &Progress::new()).await.unwrap();
+    send_paths(&pc, std::slice::from_ref(&f), &TransferOptions::default(), &Progress::new()).await.unwrap();
     reports.recv().await.unwrap().unwrap();
     assert_eq!(std::fs::read(dst.path().join("photo.jpg")).unwrap(), b"precious");
     assert_eq!(std::fs::read(dst.path().join("photo (1).jpg")).unwrap(), std::fs::read(&f).unwrap());
@@ -122,7 +121,7 @@ async fn resume_after_interrupt() {
             }
         })
     };
-    let first = send_paths(&pc, &[f.clone()], &opts, &progress).await;
+    let first = send_paths(&pc, std::slice::from_ref(&f), &opts, &progress).await;
     killer.await.unwrap();
     assert!(first.is_err(), "first attempt should be interrupted");
     // Receiver records the failure (and persists progress).
@@ -134,7 +133,7 @@ async fn resume_after_interrupt() {
         &tx_node,
         || async move { Ok((addr, None)) },
         &|_| {},
-        &[f.clone()],
+        std::slice::from_ref(&f),
         &opts,
         &progress2,
         Duration::from_secs(20),

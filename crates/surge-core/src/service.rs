@@ -535,7 +535,7 @@ mod tests {
                 }
             }
         });
-        let r = tx_svc.send(&addr, &[file.clone()]).await.unwrap();
+        let r = tx_svc.send(&addr, std::slice::from_ref(&file)).await.unwrap();
         answer.await.unwrap();
         assert_eq!(r.files, 1);
         assert_eq!(std::fs::read(d.path().join("dl/hello.txt")).unwrap(), b"hi there");

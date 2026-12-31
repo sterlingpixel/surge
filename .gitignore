@@ -1,2 +1,24 @@
 target/
+apps/desktop/src-tauri/target/
 *.surge-part
+.surge-state/
+
+# Python
+__pycache__/
+*.pyc
+
+# Android / Gradle
+.gradle/
+apps/**/build/
+apps/**/.gradle/
+apps/**/local.properties
+apps/**/jniLibs/
+*.apk
+*.aab
+
+# Apple / Xcode
+apps/ios/SurgeFFI.xcframework/
+apps/ios/*.xcodeproj/
+apps/ios/*.xcworkspace/
+DerivedData/
+.DS_Store

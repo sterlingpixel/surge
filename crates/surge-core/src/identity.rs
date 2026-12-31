@@ -144,8 +144,14 @@ fn write_private(path: &Path, data: &[u8]) -> Result<()> {
     }
 }
 
-/// Default per-user config directory for Surge.
+/// Default per-user config directory for Surge: `$SURGE_CONFIG_DIR`, else
+/// the OS config dir.
+/// Two instances on one machine need different dirs, or they share a device
+/// id and ignore each other's announcements as their own.
 pub fn default_config_dir() -> std::path::PathBuf {
+    if let Some(d) = std::env::var_os("SURGE_CONFIG_DIR").filter(|d| !d.is_empty()) {
+        return d.into();
+    }
     dirs::config_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
         .join("surge")

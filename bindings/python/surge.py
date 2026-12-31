@@ -113,30 +113,9 @@ class Surge:
         return _take(_lib.surge_peers(self._h))
 
     # -- actions --
-    def _op(self, op: int, wait: bool, timeout: float | None) -> dict | int:
-        if op < 0:
-            raise _err()
-        if not wait:
-            return op
-        with self._lock:
-            ev = self.events if False else None  # noqa: F841 (placeholder for clarity)
-        res = self._waiters_get(op).get(timeout=timeout)
-        if not res.get("ok"):
-            raise SurgeError(res.get("error", "failed"))
-        return res
-
-    def _waiters_get(self, op: int) -> "queue.Queue[dict]":
-        with self._lock:
-            return self._waiters.setdefault(op, queue.Queue())
-
     def send(self, target: str, paths: Iterable[str | Path], wait: bool = True, timeout: float | None = None):
         """Send files/folders to a device name, id prefix or ip:port."""
-        # Register the waiter before starting so a fast op_done is not lost.
-        with self._lock:
-            pass
         payload = json.dumps([str(p) for p in paths]).encode()
-        # Reserve a waiter slot keyed after we learn the op id; op_done for
-        # unknown ids is buffered in self.events, so re-check it as fallback.
         op = _lib.surge_send(self._h, target.encode(), payload)
         return self._finish(op, wait, timeout)
 
@@ -150,24 +129,19 @@ class Surge:
             raise _err()
         if not wait:
             return op
-        q = self._waiters_get(op)
-        # If op_done already raced past, it is in self.events; scan it.
-        pending = []
-        found = None
-        while True:
-            try:
-                ev = self.events.get_nowait()
-            except queue.Empty:
-                break
-            if ev.get("type") == "op_done" and ev.get("op") == op:
-                found = ev
-            else:
-                pending.append(ev)
-        for ev in pending:
-            self.events.put(ev)
-        res = found or q.get(timeout=timeout)
+        # The event callback stores op_done in _done when nobody waits yet, so
+        # checking _done and registering a waiter under one lock is race-free.
         with self._lock:
-            self._waiters.pop(op, None)
+            res = self._done.pop(op, None)
+            q: "queue.Queue[dict]" = queue.Queue()
+            if res is None:
+                self._waiters[op] = q
+        if res is None:
+            try:
+                res = q.get(timeout=timeout)
+            finally:
+                with self._lock:
+                    self._waiters.pop(op, None)
         if not res.get("ok"):
             raise SurgeError(res.get("error", "failed"))
         return res

@@ -174,22 +174,28 @@ impl Drop for Discovery {
     }
 }
 
-fn upsert(table: &Table, events: &broadcast::Sender<PeerInfo>, info: PeerInfo, ttl: Duration) {
+fn upsert(table: &Table, events: &broadcast::Sender<PeerInfo>, mut info: PeerInfo, ttl: Duration) {
     let mut t = table.write().unwrap();
+    let mut ttl = ttl;
     let changed = match t.get(&info.id) {
-        Some(e) => e.info != info || Instant::now().duration_since(e.seen) >= e.ttl,
+        Some(e) => {
+            // Merge addresses learned via different mechanisms, then compare
+            // the merged view so periodic refreshes are not reported as new.
+            for a in &e.info.addrs {
+                if !info.addrs.contains(a) {
+                    info.addrs.push(*a);
+                }
+            }
+            ttl = e.ttl.max(ttl);
+            let same_addrs =
+                e.info.addrs.len() == info.addrs.len() && info.addrs.iter().all(|a| e.info.addrs.contains(a));
+            !same_addrs
+                || e.info.name != info.name
+                || e.info.platform != info.platform
+                || Instant::now().duration_since(e.seen) >= e.ttl
+        }
         None => true,
     };
-    let ttl = t.get(&info.id).map_or(ttl, |e| e.ttl.max(ttl));
-    let mut info = info;
-    if let Some(e) = t.get(&info.id) {
-        // Merge addresses learned via different mechanisms.
-        for a in &e.info.addrs {
-            if !info.addrs.contains(a) {
-                info.addrs.push(*a);
-            }
-        }
-    }
     t.insert(info.id, Entry { info: info.clone(), seen: Instant::now(), ttl });
     drop(t);
     if changed {

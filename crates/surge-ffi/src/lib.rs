@@ -103,11 +103,10 @@ struct Callbacks {
 
 impl Callbacks {
     fn emit(&self, v: &serde_json::Value) {
-        if let Some(cb) = self.event {
-            if let Ok(s) = CString::new(v.to_string()) {
+        if let Some(cb) = self.event
+            && let Ok(s) = CString::new(v.to_string()) {
                 cb(s.as_ptr(), self.user.0);
             }
-        }
     }
 }
 
