@@ -9,12 +9,14 @@
 //! * [`discovery`] – zero-config LAN discovery (mDNS + UDP beacon).
 //! * [`cast`]      – screen-cast frame/input protocol and media casting.
 //! * [`trust`]     – paired-device store.
+//! * [`service`]   – high-level embeddable API used by every front-end.
 
 pub mod cast;
 pub mod discovery;
 pub mod frame;
 pub mod identity;
 pub mod protocol;
+pub mod service;
 pub mod session;
 pub mod transfer;
 pub mod transport;

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Surge",
+  "version": "0.1.0",
+  "identifier": "dev.surge.app",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Surge",
+        "width": 1040,
+        "height": 700,
+        "minWidth": 720,
+        "minHeight": 480,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/icon.png"],
+    "category": "Utility",
+    "shortDescription": "Blazing-fast file transfer and casting",
+    "longDescription": "Send files and folders at full link speed, cast media in original quality, and mirror screens with remote control — across Windows, macOS, Linux, Android, Android TV and iOS."
+  }
+}

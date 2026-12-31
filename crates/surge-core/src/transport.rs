@@ -40,16 +40,22 @@ pub struct NodeOptions {
     pub socket_buffer: usize,
     pub keepalive: Duration,
     pub idle_timeout: Duration,
+    /// Upper bound for path-MTU discovery. Probing climbs towards it and
+    /// black-hole detection falls back, so a high ceiling is safe: it pays
+    /// off on jumbo-frame Ethernet and same-host links, and is harmless on
+    /// 1500-byte Wi-Fi.
+    pub max_mtu: u16,
 }
 
 impl Default for NodeOptions {
     fn default() -> Self {
         Self {
             stream_window: 8 << 20,
-            conn_window: 48 << 20,
+            conn_window: 16 << 20,
             socket_buffer: 8 << 20,
             keepalive: Duration::from_secs(2),
             idle_timeout: Duration::from_secs(30),
+            max_mtu: 8952,
         }
     }
 }
@@ -90,6 +96,8 @@ fn provider() -> Arc<CryptoProvider> {
 
 fn transport_config(opts: &NodeOptions) -> Result<TransportConfig> {
     let mut t = TransportConfig::default();
+    let mut mtu = quinn::MtuDiscoveryConfig::default();
+    mtu.upper_bound(opts.max_mtu.max(1200));
     t.max_concurrent_uni_streams(VarInt::from_u32(256))
         .max_concurrent_bidi_streams(VarInt::from_u32(256))
         .stream_receive_window(VarInt::try_from(opts.stream_window)?)
@@ -98,6 +106,7 @@ fn transport_config(opts: &NodeOptions) -> Result<TransportConfig> {
         .keep_alive_interval(Some(opts.keepalive))
         .max_idle_timeout(Some(IdleTimeout::try_from(opts.idle_timeout)?))
         .datagram_receive_buffer_size(Some(4 << 20))
+        .mtu_discovery_config(Some(mtu))
         .congestion_controller_factory(Arc::new(quinn::congestion::BbrConfig::default()));
     Ok(t)
 }

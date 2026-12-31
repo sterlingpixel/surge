@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/surge-core", "crates/surge-cli"]
+members = ["crates/surge-core", "crates/surge-cli", "crates/surge-ffi"]
+exclude = ["apps"]
 
 [profile.release]
 opt-level = 3

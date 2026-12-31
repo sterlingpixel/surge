@@ -133,6 +133,7 @@ async fn resume_after_interrupt() {
     let report = send_with_retry(
         &tx_node,
         || async move { Ok((addr, None)) },
+        &|_| {},
         &[f.clone()],
         &opts,
         &progress2,

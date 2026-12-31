@@ -41,7 +41,7 @@ impl Default for TransferOptions {
     fn default() -> Self {
         Self {
             chunk_size: 4 << 20,
-            streams: 8,
+            streams: 4,
             io_buf: 256 << 10,
             device_name: "Surge device".into(),
         }

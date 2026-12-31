@@ -120,9 +120,12 @@ pub async fn send_paths(
 /// Send with automatic reconnect + resume. `resolve` is called before every
 /// attempt and returns where the peer currently is (address may change when
 /// it roams between networks) and optionally which device id to insist on.
+/// `on_connect` fires after each successful (re)connection, e.g. to show the
+/// pairing code.
 pub async fn send_with_retry<F, Fut>(
     node: &Node,
     mut resolve: F,
+    on_connect: &(dyn Fn(&PeerConn) + Send + Sync),
     paths: &[PathBuf],
     opts: &TransferOptions,
     progress: &Arc<Progress>,
@@ -144,6 +147,7 @@ where
                 Some(id) => node.connect_to(addr, id).await?,
                 None => node.connect(addr).await?,
             };
+            on_connect(&pc);
             send_entries(&pc, entries.clone(), opts, progress, start).await
         };
         match attempt.await {
