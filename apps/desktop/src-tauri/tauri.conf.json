@@ -26,7 +26,14 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": ["icons/icon.png"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
     "category": "Utility",
     "shortDescription": "Blazing-fast file transfer and casting",
     "longDescription": "Send files and folders at full link speed, cast media in original quality, and mirror screens with remote control — across Windows, macOS, Linux, Android, Android TV and iOS."

@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Linux (Clippy, Tests, Desktop & Python)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Tauri system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy (workspace)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Clippy (desktop Tauri)
+        run: cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml -- -D warnings
+
+      - name: Unit & integration tests
+        run: cargo test --workspace
+
+      - name: Python ctypes binding smoke test
+        run: |
+          cargo build --release -p surge-ffi
+          python3 - <<'PY'
+          import pathlib, sys, tempfile
+          sys.path.insert(0, "bindings/python")
+          from surge import Surge
+          with tempfile.TemporaryDirectory() as td:
+              td = pathlib.Path(td)
+              src = td / "hello.bin"
+              payload = bytes((i % 251) for i in range(1_000_000))
+              src.write_bytes(payload)
+              with Surge(name="rx", port=0, config_dir=td/"rxcfg", download_dir=td/"rxin",
+                         untrusted="accept", mdns=False, beacon=False, ephemeral_identity=True) as rx, \
+                   Surge(name="tx", port=0, config_dir=td/"txcfg", download_dir=td/"txin",
+                         untrusted="accept", mdns=False, beacon=False, ephemeral_identity=True) as tx:
+                  port = rx.info()["port"]
+                  tx.send(f"127.0.0.1:{port}", [src], wait=True, timeout=15)
+                  assert (td / "rxin" / "hello.bin").read_bytes() == payload
+          PY
+
+  cross-os:
+    name: ${{ matrix.os }} (Core, CLI, FFI & Desktop Check)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run core & FFI tests
+        run: cargo test -p surge-core -p surge-ffi
+
+      - name: Build CLI & FFI release
+        run: cargo build --release -p surge-cli -p surge-ffi
+
+      - name: Check Tauri desktop crate
+        run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml

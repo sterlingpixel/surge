@@ -1,0 +1,224 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build & publish (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  cli-and-ffi:
+    name: CLI & FFI (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: linux-x86_64
+            ext: tar.gz
+          - os: macos-14
+            label: macos-arm64
+            ext: tar.gz
+          - os: windows-latest
+            label: windows-x86_64
+            ext: zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build surge-cli & surge-ffi
+        run: cargo build --release -p surge-cli -p surge-ffi
+
+      - name: Package archive (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          STAGE="surge-${TAG}-${{ matrix.label }}"
+          mkdir -p "dist" "$STAGE"
+          cp target/release/surge "$STAGE/"
+          cp target/release/libsurge_ffi.* "$STAGE/" 2>/dev/null || true
+          cp crates/surge-ffi/include/surge.h "$STAGE/"
+          cp bindings/python/surge.py "$STAGE/"
+          cp README.md "$STAGE/"
+          tar -czf "dist/${STAGE}.tar.gz" "$STAGE"
+
+      - name: Package archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $Tag = if ("${{ github.event.inputs.tag }}" -ne "") { "${{ github.event.inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $Stage = "surge-$Tag-${{ matrix.label }}"
+          New-Item -ItemType Directory -Force -Path "dist", $Stage | Out-Null
+          Copy-Item "target/release/surge.exe" "$Stage/"
+          Copy-Item "target/release/surge_ffi.dll" "$Stage/"
+          Copy-Item "crates/surge-ffi/include/surge.h" "$Stage/"
+          Copy-Item "bindings/python/surge.py" "$Stage/"
+          Copy-Item "README.md" "$Stage/"
+          Compress-Archive -Path $Stage -DestinationPath "dist/$Stage.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-ffi-${{ matrix.label }}
+          path: dist/*
+
+  desktop:
+    name: Desktop GUI (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: linux-x86_64
+            bundles: deb,rpm
+          - os: macos-14
+            label: macos-arm64
+            bundles: dmg
+          - os: windows-latest
+            label: windows-x86_64
+            bundles: msi,nsis
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Build Tauri bundles
+        working-directory: apps/desktop/src-tauri
+        run: npx --yes @tauri-apps/cli@^2 build --bundles ${{ matrix.bundles }}
+
+      - name: Collect desktop installers
+        shell: bash
+        run: |
+          mkdir -p dist
+          find apps/desktop/src-tauri/target/release/bundle -maxdepth 3 -type f \
+            \( -name "*.deb" -o -name "*.rpm" -o -name "*.dmg" -o -name "*.msi" -o -name "*-setup.exe" \) \
+            -exec cp {} dist/ \;
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.label }}
+          path: dist/*
+
+  android:
+    name: Android & Android TV APKs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Ensure Android NDK r27 is installed
+        run: |
+          sdkmanager --install "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build & stage Rust JNI libraries (arm64-v8a + x86_64)
+        env:
+          SURGE_ANDROID_X86_64: "1"
+        run: ./apps/android/build-rust.sh
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build Surge Android & Android TV APKs
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          mkdir -p dist
+          (cd apps/android && gradle assembleDebug --no-daemon)
+          (cd apps/android-tv && gradle assembleDebug --no-daemon)
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk "dist/surge-android-${TAG}-debug.apk"
+          cp apps/android-tv/app/build/outputs/apk/debug/app-debug.apk "dist/surge-android-tv-${TAG}-debug.apk"
+          tar -czf "dist/surge-android-jni-${TAG}.tar.gz" -C apps/android/app/src/main/jniLibs .
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: dist/*
+
+  apple-xcframework:
+    name: iOS & macOS SurgeFFI.xcframework
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build SurgeFFI.xcframework
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          ./apps/ios/build-xcframework.sh
+          mkdir -p dist
+          (cd apps/ios && ditto -c -k --sequesterRsrc --keepParent SurgeFFI.xcframework "../../dist/SurgeFFI-${TAG}.xcframework.zip")
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apple-xcframework
+          path: dist/*
+
+  publish:
+    name: Publish GitHub Release
+    needs: [cli-and-ffi, desktop, android, apple-xcframework]
+    if: always() && (needs.cli-and-ffi.result == 'success' || needs.desktop.result == 'success' || needs.android.result == 'success' || needs.apple-xcframework.result == 'success')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-raw
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-raw
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: Surge ${{ github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: release-raw/*
