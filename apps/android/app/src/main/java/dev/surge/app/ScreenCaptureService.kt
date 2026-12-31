@@ -240,11 +240,12 @@ class ScreenCaptureService : Service(), InputListener {
             Intent(this, ScreenCaptureService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
+        val stopIcon = android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause)
         val notif = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Casting screen to $target")
             .setContentText("Tap Stop to end mirroring")
             .setSmallIcon(android.R.drawable.presence_video_online)
-            .addAction(Notification.Action.Builder(null, "Stop", stopPending).build())
+            .addAction(Notification.Action.Builder(stopIcon, "Stop", stopPending).build())
             .setOngoing(true)
             .build()
         startForeground(NOTIFICATION_ID, notif)
