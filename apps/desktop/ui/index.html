@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Surge — send files at full link speed, cast media in original quality and mirror screens with remote control.">
+  <meta name="color-scheme" content="dark light">
+  <title>Surge</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230a84ff%22/%3E%3Cpath d=%22M18 4 8 18h7l-2 10 11-15h-7z%22 fill=%22white%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16"/><path d="M36 8 19 36h12l-4 20 18-28H33l5-20z"/></svg>
+      <h1>Surge</h1>
+    </div>
+    <div class="me" id="me" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span>Visible as <strong id="me-name">…</strong></span>
+      <code id="me-id"></code>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel devices" aria-labelledby="devices-title">
+      <div class="panel-head">
+        <h2 id="devices-title">Nearby</h2>
+        <span class="muted" id="devices-count"></span>
+      </div>
+      <ul class="device-list" id="device-list" role="listbox" aria-label="Nearby devices"></ul>
+      <div class="empty" id="devices-empty">
+        <div class="radar" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p>Looking for devices…</p>
+        <p class="muted small">Open Surge on another device on the same network.</p>
+      </div>
+      <form class="manual" id="manual-form">
+        <label for="manual-addr" class="small muted">Or connect by address</label>
+        <div class="row">
+          <input id="manual-addr" placeholder="192.168.1.20:47800" autocomplete="off" spellcheck="false" inputmode="url">
+          <button type="submit" class="btn ghost" id="manual-use">Use</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel stage" aria-labelledby="stage-title">
+      <h2 id="stage-title" class="visually-hidden">Send</h2>
+      <div class="drop" id="drop" tabindex="0">
+        <div class="drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m0-12 4.5 4.5M12 3 7.5 7.5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg>
+        </div>
+        <p class="drop-title" id="drop-title">Pick a device, then drop files here</p>
+        <p class="muted small">Folders keep their structure. Interrupted transfers resume automatically.</p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="pick-files" disabled>Send files</button>
+          <button type="button" class="btn" id="pick-folder" disabled>Send folder</button>
+          <button type="button" class="btn" id="pick-cast" disabled>Cast video</button>
+        </div>
+      </div>
+
+      <div class="panel-head">
+        <h2>Activity</h2>
+        <span class="muted small" id="save-dir"></span>
+      </div>
+      <ol class="activity" id="activity" aria-live="polite"></ol>
+    </section>
+  </main>
+
+  <!-- Incoming offer -->
+  <dialog id="offer" aria-labelledby="offer-title" aria-describedby="offer-desc">
+    <h1 id="offer-title">Incoming files</h1>
+    <p id="offer-desc"></p>
+    <p class="muted small">First time with this device — check that both screens show the same code.</p>
+    <div class="code" id="offer-code" aria-label="Pairing code"></div>
+    <form method="dialog" class="dialog-actions">
+      <button value="decline" class="btn" autofocus>Decline</button>
+      <button value="accept" class="btn primary">Accept &amp; pair</button>
+    </form>
+  </dialog>
+
+  <!-- Screen mirror viewer -->
+  <dialog id="viewer" class="viewer" aria-labelledby="viewer-title">
+    <div class="viewer-bar">
+      <h1 id="viewer-title" class="viewer-title"></h1>
+      <span class="muted small" id="viewer-stats"></span>
+      <div class="viewer-tools" id="viewer-tools">
+        <button type="button" class="icon-btn" data-nav="Back" title="Back (right-click)" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+        <button type="button" class="icon-btn" data-nav="Home" title="Home (middle-click)" aria-label="Home"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg></button>
+        <button type="button" class="icon-btn" data-nav="Recents" title="Recent apps" aria-label="Recent apps"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+        <button type="button" class="icon-btn" data-nav="VolumeDown" aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 12h4"/></svg></button>
+        <button type="button" class="icon-btn" data-nav="VolumeUp" aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 12h4M19 10v4"/></svg></button>
+        <button type="button" class="icon-btn" data-nav="Power" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v8M7 6a7 7 0 1 0 10 0"/></svg></button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" class="icon-btn" id="viewer-fs" title="Fullscreen (F11)" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button type="button" class="icon-btn" id="viewer-close" aria-label="Stop viewing"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+    <div class="viewer-stage">
+      <canvas id="screen" tabindex="0" aria-label="Remote screen. Click to tap, right-click for back."></canvas>
+      <p class="viewer-hint" id="viewer-hint">Waiting for the first frame…</p>
+    </div>
+  </dialog>
+
+  <!-- Media cast player -->
+  <dialog id="player" class="viewer" aria-labelledby="player-title">
+    <div class="viewer-bar">
+      <h1 id="player-title" class="viewer-title"></h1>
+      <div class="viewer-tools">
+        <button type="button" class="icon-btn" id="player-fs" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button type="button" class="icon-btn" id="player-close" aria-label="Stop playback"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+    <div class="viewer-stage">
+      <video id="video" controls autoplay playsinline></video>
+    </div>
+  </dialog>
+
+  <template id="device-tpl">
+    <li class="device" role="option" tabindex="-1">
+      <span class="avatar" aria-hidden="true"></span>
+      <span class="device-text">
+        <span class="device-name"></span>
+        <span class="device-meta muted small"></span>
+      </span>
+      <span class="badge">Paired</span>
+    </li>
+  </template>
+
+  <template id="activity-tpl">
+    <li class="item">
+      <div class="item-row">
+        <span class="item-dir" aria-hidden="true"></span>
+        <span class="item-title"></span>
+        <span class="item-speed muted small"></span>
+      </div>
+      <progress max="1" value="0"></progress>
+      <div class="item-sub muted small"></div>
+    </li>
+  </template>
+</body>
+</html>
